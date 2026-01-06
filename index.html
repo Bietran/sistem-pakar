@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sistem Pakar Diagnosis Kerusakan Komputer/Laptop</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 15px;
+      color: #333;
+    }
+    .container {
+      max-width: 900px; margin: 0 auto;
+      background: white; border-radius: 18px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white; padding: 25px; text-align: center;
+    }
+    .content { padding: 25px; }
+    .section { display: none; }
+    .section.active { display: block; animation: fadeIn 0.4s; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .btn {
+      padding: 12px 24px; border: none;
+      border-radius: 50px; font-weight: 600;
+      cursor: pointer; font-size: 1em;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+    .btn-secondary { background: #6c757d; color: white; }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .btn:active { transform: translateY(0); }
+
+    .guide-box {
+      background: #e8f4fc; border-left: 4px solid #3498db;
+      padding: 15px; border-radius: 8px; margin-bottom: 25px;
+      font-size: 0.95em;
+    }
+
+    .category-section {
+      margin-bottom: 25px;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .category-header {
+      background: #f1f5ff;
+      padding: 14px 20px;
+      font-size: 1.1em;
+      font-weight: 600;
+      color: #667eea;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .category-header:hover {
+      background: #e6eeff;
+    }
+    .symptom-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      padding: 20px;
+      background: #fafbff;
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.4s ease, padding 0.4s ease;
+    }
+    .symptom-list.expanded {
+      max-height: 1000px;
+      padding: 20px;
+    }
+    .symptom-item {
+      display: flex; align-items: flex-start;
+      background: white; padding: 10px;
+      border-radius: 8px; border: 1px solid #eef2ff;
+    }
+    .symptom-item input {
+      margin-top: 3px; margin-right: 10px;
+      transform: scale(1.05);
+    }
+    .symptom-label {
+      font-size: 0.92em; color: #333;
+    }
+    .symptom-code {
+      font-weight: bold; color: #667eea; margin-right: 4px;
+    }
+
+    .nav-buttons {
+      display: flex; gap: 12px; margin-top: 25px;
+    }
+    @media (max-width: 600px) {
+      .nav-buttons { flex-direction: column; }
+      .btn { width: 100%; }
+    }
+
+    /* Hasil */
+    .result-warning { background: #fff8e1; padding: 20px; border-radius: 12px; border: 1px solid #ffd54f; }
+    .result-info { background: #f8f9fa; padding: 20px; border-radius: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🖥️ Sistem Pakar Diagnosis Kerusakan</h1>
+      <p>Berdasarkan 5 Jurnal Ilmiah — Metode Forward Chaining</p>
+    </div>
+
+    <div class="content">
+      <!-- HALAMAN GEJALA LENGKAP -->
+      <div class="section active" id="symptomScreen">
+        <div class="guide-box">
+          ℹ️ <strong>PETUNJUK</strong><br>
+          • Pilih <strong>semua gejala yang Anda alami</strong> (boleh dari beberapa kategori)<br>
+          • Klik pada judul kategori untuk membuka/menutup daftar gejala<br>
+          • Sistem akan menganalisis pola lengkap berdasarkan aturan pakar
+        </div>
+
+        <h2>Pilih Gejala yang Anda Alami</h2>
+        <div id="allSymptomsContainer"></div>
+
+        <div class="nav-buttons">
+          <button class="btn btn-primary" onclick="diagnose()">🔍 Lihat Hasil Diagnosis</button>
+        </div>
+      </div>
+
+      <!-- HALAMAN HASIL -->
+      <div class="section" id="resultScreen">
+        <button class="btn btn-secondary" onclick="goBackToSymptoms()" style="margin-bottom:15px;">← Kembali ke Gejala</button>
+        <div id="resultContent"></div>
+        <div class="nav-buttons" style="margin-top:20px;">
+          <button class="btn btn-warning" style="background:#ffc107;color:#212529;" onclick="goBackToSymptoms()">Edit Gejala</button>
+          <button class="btn btn-primary" onclick="location.reload()">Ulangi Diagnosis</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // === DATA (SAMA SEPERTI SEBELUMNYA) ===
+    const symptoms = {
+      G001: "Koneksi kabel antara CPU dan monitor sudah terpasang dengan benar",
+      G002: "Pemasangan kabel pada sumber arus listrik/colokan sudah terpasang dengan benar",
+      G003: "Power supply rusak - PC tidak menyala meskipun kabel sudah benar",
+      G004: "Lampu indikator pada CPU tidak menyala",
+      G006: "Baterai pada laptop habis/kosong",
+      G007: "Lampu indikator listrik pada laptop tidak menyala",
+      G008: "Tidak ada arus keluar dari kabel output adaptor",
+      G009: "DC Jack terlepas/rusak",
+      G010: "Komputer sering mati tiba-tiba atau mendadak",
+      G011: "Memori pada komputer tidak terdeteksi atau berkurang",
+      G012: "Saat komputer dihidupkan hanya muncul layar hitam",
+      G013: "Komputer terasa lelet/lambat",
+      G014: "RAM baru diganti tapi tidak sesuai dengan jenis PC/Laptop",
+      G015: "Gagal pada saat loading Windows/OS",
+      G016: "Proses penyimpanan data menjadi lambat",
+      G017: "Komputer sering hang/berhenti saat penyimpanan data",
+      G018: "Laptop/PC sering restart atau mati mendadak",
+      G019: "Sering terjadi blue screen/layar biru",
+      G020: "Terdengar suara berisik pada hardisk",
+      G021: "Loading lambat saat menyalakan laptop/PC",
+      G022: "Terjadi masalah saat masuk ke Windows",
+      G023: "Aplikasi Windows Explorer tidak dapat dijalankan",
+      G024: "Proses mematikan laptop terhenti sebelum benar-benar mati",
+      G025: "Software mengalami crash/berhenti bekerja tiba-tiba",
+      G026: "Penambahan hardware baru menyebabkan konflik/hang",
+      G027: "Ada virus di harddisk",
+      G028: "Keyboard tidak terpasang dengan benar",
+      G029: "Keyboard rusak",
+      G030: "Setting/pengaturan keyboard tidak benar",
+      G031: "Colokan USB yang terhubung pada motherboard rusak",
+      G032: "Driver keyboard tidak cocok",
+      G033: "Keyboard tidak terdeteksi",
+      G034: "Mouse tidak terpasang dengan benar",
+      G035: "Mouse rusak",
+      G036: "Setting/pengaturan mouse tidak benar",
+      G037: "Colokan mouse pada motherboard rusak",
+      G038: "Driver mouse tidak cocok",
+      G039: "Mouse tidak terdeteksi",
+      G040: "Setting jam pada laptop/PC tidak benar",
+      G041: "Saat loading Windows terdapat informasi setup ulang BIOS",
+      G042: "Laptop/PC macet saat edit video atau bermain game",
+      G043: "Muncul gambar semu/garis-garis pada layar",
+      G044: "Monitor tidak menampilkan gambar sama sekali",
+      G045: "Jumper CMOS motherboard salah pasang",
+      G046: "Motherboard/papan induk rusak",
+      G047: "Colokan power listrik atau stavol longgar",
+      G048: "Setup driver untuk monitor tidak tepat",
+      G049: "Suhu PC terlalu panas",
+      G051: "Kabel power switch casing belum /salah pasang",
+      G052: "Memory/RAM tidak masuk slot dengan sempurna",
+      G053: "Slot VGA tidak terpasang sempurna",
+      G054: "Kipas pendingin rusak",
+      G055: "Laptop sering mati tiba-tiba setelah beberapa waktu digunakan",
+      G056: "Muncul layar biru dengan pesan kesalahan di Windows",
+      G058: "Laptop menyala tapi layar tetap hitam",
+      G059: "Windows berhasil dimuat tapi layar tetap kosong",
+      G060: "Beberapa atau semua tombol keyboard tidak berfungsi",
+      G063: "Laptop berjalan sangat lambat",
+      G066: "Laptop sering restart sendiri",
+      G068: "Hard disk mengeluarkan suara aneh",
+      G069: "Laptop selalu menjalankan Scandisk setiap dinyalakan",
+      G070: "Muncul pesan kesalahan di BIOS",
+      G071: "Tidak ada perangkat yang berfungsi di laptop",
+      G073: "Hanya sebagian perangkat yang berfungsi",
+      G074: "Pointer mouse tidak bergerak",
+      G078: "Baterai tidak bisa diisi ulang",
+      G083: "Suara dari laptop tidak keluar",
+      G084: "Muncul pesan kesalahan saat menjalankan aplikasi audio",
+      G086: "Muncul pesan kesalahan di Windows",
+      G087: "Laptop sangat panas, kotor atau banyak debu",
+      G088: "Kipas laptop tidak berfungsi",
+      G089: "Baterai tidak bisa terisi penuh hingga 100%",
+      G090: "Indikator baterai menunjukkan tanda silang merah (x)",
+      G091: "Tombol keyboard lengket atau tertekan sendiri",
+      G094: "Tidak ada suara sama sekali dari speaker",
+      G095: "Restart tiba-tiba tanpa pemberitahuan",
+      G096: "Tidak dapat menemukan jaringan WiFi",
+      G097: "Koneksi WiFi putus-putus",
+      G098: "Sinyal WiFi lemah",
+      G099: "Tidak ada tampilan pada proyektor atau monitor eksternal",
+      G100: "Connector keyboard renggang"
+    };
+
+    const categories = [
+      {
+        id: "power", name: "🔌 Power & Daya",
+        codes: ["G002","G003","G004","G006","G007","G008","G009","G047","G051","G078","G089","G090"]
+      },
+      {
+        id: "hardware", name: "🧠 Hardware Inti",
+        codes: ["G010","G011","G013","G014","G045","G046","G049","G052","G053","G054","G056","G066","G070","G087","G088"]
+      },
+      {
+        id: "storage", name: "💾 Penyimpanan & Media",
+        codes: ["G012","G015","G016","G017","G019","G020","G021","G068","G069"]
+      },
+      {
+        id: "input", name: "⌨️ Perangkat Input",
+        codes: ["G028","G029","G030","G031","G032","G033","G034","G035","G036","G037","G038","G039","G060","G074","G091","G100"]
+      },
+      {
+        id: "output", name: "🖥️ Perangkat Output",
+        codes: ["G001","G042","G043","G044","G048","G055","G058","G059","G080","G083","G084","G094","G099"]
+      },
+      {
+        id: "system", name: "🌐 Sistem & Jaringan",
+        codes: ["G018","G022","G023","G024","G025","G026","G027","G040","G041","G063","G071","G073","G086","G095","G096","G097","G098"]
+      }
+    ];
+
+    const rules = {
+      R001: { cond: ["G001","G002","G003","G004"], res: "K001" },
+      R002: { cond: ["G006","G007","G008","G009"], res: "K002" },
+      R003: { cond: ["G010","G011","G012","G013","G014","G015","G016"], res: "K003" },
+      R004: { cond: ["G022","G023","G024"], res: "K004" },
+      R005: { cond: ["G014","G016","G017","G018","G025","G026","G027"], res: "K005" },
+      R006: { cond: ["G028","G029","G030","G031","G032","G033"], res: "K006" },
+      R007: { cond: ["G029","G091"], res: "K007" },
+      R008: { cond: ["G034","G035","G036","G037","G038","G039"], res: "K008" },
+      R009: { cond: ["G040","G041"], res: "K009" },
+      R010: { cond: ["G001","G002","G042","G043","G044","G053"], res: "K010" },
+      R011: { cond: ["G048"], res: "K011" },
+      R012: { cond: ["G020","G021"], res: "K012" },
+      R013: { cond: ["G003","G004","G045","G046","G051"], res: "K013" },
+      R014: { cond: ["G058","G059","G043","G044"], res: "K014" },
+      R015: { cond: ["G010","G011","G012","G013","G052"], res: "K015" },
+      R016: { cond: ["G016","G017","G018","G019","G020","G021","G068","G069"], res: "K016" },
+      R017: { cond: ["G042","G043","G044","G053"], res: "K017" },
+      R018: { cond: ["G083","G084"], res: "K018" },
+      R019: { cond: ["G022","G023","G024","G025","G086"], res: "K019" },
+      R020: { cond: ["G003","G004","G047"], res: "K020" },
+      R021: { cond: ["G049","G087"], res: "K021" },
+      R022: { cond: ["G029","G060","G091"], res: "K022" },
+      R023: { cond: ["G035","G074"], res: "K023" },
+      R024: { cond: ["G046","G070"], res: "K024" },
+      R025: { cond: ["G007","G008"], res: "K025" },
+      R026: { cond: ["G054","G087","G088"], res: "K026" },
+      R027: { cond: ["G006","G078","G089","G090"], res: "K027" },
+      R028: { cond: ["G094","G083","G084"], res: "K028" },
+      R029: { cond: ["G055","G056","G066","G095"], res: "K029" },
+      R030: { cond: ["G096","G097","G098"], res: "K030" },
+      R031: { cond: ["G099","G081"], res: "K031" },
+      R032: { cond: ["G071","G073"], res: "K032" },
+      R033: { cond: ["G096","G097"], res: "K033" },
+      R034: { cond: ["G013","G063","G027"], res: "K034" },
+      R035: { cond: ["G071","G073"], res: "K035" },
+      R036: { cond: ["G100","G070"], res: "K036" },
+      R037: { cond: ["G074"], res: "K037" },
+      R038: { cond: ["G038","G074"], res: "K038" },
+      R039: { cond: ["G068","G020"], res: "K039" },
+      R040: { cond: ["G068","G020","G071"], res: "K040" },
+      R041: { cond: ["G069","G021"], res: "K041" },
+      R042: { cond: ["G015","G016","G019"], res: "K042" },
+      R043: { cond: ["G054","G088"], res: "K043" },
+      R044: { cond: ["G003","G047"], res: "K044" },
+      R045: { cond: ["G044","G058"], res: "K045" }
+    };
+
+    const solutions = {
+      K001: { name: "Komputer tidak mau hidup", sol: "Cek koneksi kabel power, periksa power supply, ganti power supply jika rusak, periksa kabel tombol power pada motherboard" },
+      K002: { name: "Laptop mati total", sol: "Cek baterai laptop, periksa adaptor AC, periksa DC Jack pada motherboard, ganti komponen yang rusak" },
+      K003: { name: "Komputer mau hidup tapi tidak mau booting", sol: "Periksa RAM, cek boot sector harddisk, scan bad sector, ganti RAM jika rusak" },
+      K004: { name: "Komputer mau booting tapi selalu Safe Mode", sol: "Perbaiki sistem operasi, scan harddisk, backup data dan reinstall OS jika perlu" },
+      K005: { name: "Komputer sering hang", sol: "Periksa kompatibilitas hardware, scan virus, bersihkan registry, upgrade RAM, cek suhu processor" },
+      K006: { name: "Keyboard tidak terdeteksi", sol: "Periksa koneksi keyboard, cek driver, ganti keyboard, periksa port USB/PS2" },
+      K007: { name: "Beberapa tombol keyboard berhenti bekerja", sol: "Bersihkan keyboard, periksa jalur penekanan karakter, ganti keyboard jika rusak" },
+      K008: { name: "Mouse tidak berfungsi", sol: "Periksa koneksi mouse, cek driver, bersihkan sensor, ganti mouse" },
+      K009: { name: "Jam dan setting BIOS selalu berubah", sol: "Ganti baterai CMOS, reset BIOS, periksa jumper CMOS" },
+      K010: { name: "Monitor tidak menyala", sol: "Periksa kabel VGA/HDMI, koneksi power monitor, slot VGA card, ganti VGA jika rusak" },
+      K011: { name: "Monitor menjadi gelap saat loading Windows", sol: "Update/reinstall driver VGA, cek resolusi, kompatibilitas driver" },
+      K012: { name: "Monitor berkedip-kedip atau muncul garis", sol: "Scan harddisk, backup data, ganti HDD jika banyak bad sector" },
+      K013: { name: "Ketika menekan tombol power tidak ada respon", sol: "Periksa kabel power supply ke motherboard, jumper CMOS, test dengan multimeter" },
+      K014: { name: "Rusak pada LCD", sol: "Periksa konektor & kabel LCD, cek backlight inverter, ganti LCD panel" },
+      K015: { name: "Rusak pada RAM", sol: "Pastikan RAM terpasang benar, bersihkan pin, test dengan RAM lain" },
+      K016: { name: "Rusak pada HDD", sol: "Gunakan software diagnostik, backup data, ganti HDD jika kerusakan parah" },
+      K017: { name: "Rusak pada VGA", sol: "Perbarui driver VGA, bersihkan slot & fan, cek suhu, ganti VGA jika rusak" },
+      K018: { name: "Rusak pada Sound Card", sol: "Periksa driver, reinstall audio, cek kabel internal, ganti sound card" },
+      K019: { name: "Rusak pada OS/Windows", sol: "Perbarui Windows, jalankan sfc /scannow, gunakan System Restore" },
+      K020: { name: "Rusak pada Power Supply", sol: "Periksa tegangan output dengan multimeter, cek kipas, ganti jika rusak" },
+      K021: { name: "Rusak pada Processor", sol: "Periksa suhu, aplikasikan ulang thermal paste, ganti processor jika perlu" },
+      K022: { name: "Rusak pada Keyboard", sol: "Bersihkan keyboard, cek jalur koneksi, ganti keyboard" },
+      K023: { name: "Rusak pada Mouse/Touchpad", sol: "Periksa pengaturan di BIOS/Windows, update driver, ganti perangkat" },
+      K024: { name: "Rusak pada Motherboard/IC Regulator", sol: "Periksa kapasitor bengkak, test dengan multimeter, ganti motherboard" },
+      K025: { name: "Rusak pada Charger", sol: "Periksa kabel fisik, test output tegangan, ganti charger" },
+      K026: { name: "Kipas kotor atau rusak", sol: "Bersihkan debu, periksa bearing, ganti kipas jika berisik" },
+      K027: { name: "Rusak pada Baterai Laptop", sol: "Kalibrasi baterai, periksa kondisi dengan software, ganti baterai" },
+      K028: { name: "Suara Laptop Bermasalah", sol: "Periksa pengaturan suara, koneksi speaker, perbarui driver audio" },
+      K029: { name: "Laptop Sering Restart Sendiri", sol: "Perbarui driver & OS, bersihkan pendingin, scan malware, cek RAM" },
+      K030: { name: "WiFi Tidak Bisa Terhubung", sol: "Restart router, perbarui driver WiFi, reset network settings" },
+      K031: { name: "Laptop Tidak Bisa Terhubung ke Proyektor", sol: "Periksa kabel VGA/HDMI, gunakan Win+P, perbarui driver grafis" },
+      K032: { name: "Laptop Tidak Bisa Terhubung ke Bluetooth", sol: "Aktifkan Bluetooth, perbarui driver, restart service" },
+      K033: { name: "Laptop Tidak Bisa Akses Internet via WiFi", sol: "Hidupkan ulang WiFi, restart router, reset TCP/IP stack" },
+      K034: { name: "Laptop Terinfeksi Malware atau Virus", sol: "Jalankan pemindaian antivirus, gunakan Malware removal tools" },
+      K035: { name: "Laptop Tidak Bisa Terhubung ke Printer", sol: "Periksa koneksi, perbarui driver printer, restart print spooler" },
+      K036: { name: "Tampilan Keyboard Error", sol: "Periksa connector, reset BIOS, ganti keyboard jika IC rusak" },
+      K037: { name: "Kursor Mouse Hanya Bergerak Horizontal/Vertikal", sol: "Bersihkan roller sensor dan bola mouse" },
+      K038: { name: "Kursor Mouse Bergerak Tidak Normal", sol: "Perbarui driver, bersihkan sensor, ganti mouse" },
+      K039: { name: "CD-ROM Pembacaan Data Tersendat", sol: "Bersihkan disk & lensa optic CD-ROM" },
+      K040: { name: "CD-ROM Tidak Dapat Membaca", sol: "Periksa media disk, motor & optic, ganti drive jika rusak" },
+      K041: { name: "Floppy Disk Drive Tidak Dapat Membaca", sol: "Bersihkan head, cek sensor, test dengan disket baik" },
+      K042: { name: "Hard Disk Tidak Dapat Dipartisi", sol: "Perbaiki MBR, scan bad sector track 0, gunakan GParted" },
+      K043: { name: "Kipas Power Supply Tidak Berputar", sol: "Periksa usia kipas, bersihkan debu, ganti jika rusak" },
+      K044: { name: "Tegangan Power Supply Kurang dari Normal", sol: "Periksa input listrik, regulasi, ganti PSU jika tidak stabil" },
+      K045: { name: "Indikator Monitor Mati Layar Gelap", sol: "Periksa tegangan jala-jala, kabel power, rangkaian monitor" }
+    };
+
+    let selectedSymptoms = [];
+
+    function init() {
+      renderAllSymptoms();
+    }
+
+    function renderAllSymptoms() {
+      const container = document.getElementById('allSymptomsContainer');
+      container.innerHTML = '';
+
+      categories.forEach(cat => {
+        const section = document.createElement('div');
+        section.className = 'category-section';
+        section.innerHTML = `
+          <div class="category-header" onclick="toggleCategory(this, '${cat.id}')">
+            <span>${cat.name}</span>
+            <span>▶</span>
+          </div>
+          <div class="symptom-list" id="list-${cat.id}">
+            ${cat.codes.map(code => `
+              <div class="symptom-item">
+                <input type="checkbox" id="cb-${code}" ${selectedSymptoms.includes(code) ? 'checked' : ''}>
+                <label class="symptom-label" for="cb-${code}">
+                  <span class="symptom-code">${code}:</span> ${symptoms[code]}
+                </label>
+              </div>
+            `).join('')}
+          </div>
+        `;
+        container.appendChild(section);
+      });
+
+      // Pasang event listener setelah render
+      document.querySelectorAll('.symptom-item input').forEach(input => {
+        input.onchange = function() {
+          const code = this.id.replace('cb-', '');
+          if (this.checked) {
+            if (!selectedSymptoms.includes(code)) selectedSymptoms.push(code);
+          } else {
+            selectedSymptoms = selectedSymptoms.filter(c => c !== code);
+          }
+        };
+      });
+    }
+
+    function toggleCategory(header, catId) {
+      const list = document.getElementById(`list-${catId}`);
+      const icon = header.querySelector('span:last-child');
+      const isExpanded = list.classList.contains('expanded');
+      
+      if (isExpanded) {
+        list.classList.remove('expanded');
+        icon.textContent = '▶';
+      } else {
+        list.classList.add('expanded');
+        icon.textContent = '▼';
+      }
+    }
+
+    function diagnose() {
+      let match = null;
+      for (const rule of Object.values(rules)) {
+        if (rule.cond.every(g => selectedSymptoms.includes(g))) {
+          match = rule;
+          break;
+        }
+      }
+
+      const resDiv = document.getElementById('resultContent');
+      if (match) {
+        const s = solutions[match.res];
+        const matchedGejala = rules[Object.keys(rules).find(k => rules[k].res === match.res)].cond
+          .map(c => `<strong>${c}</strong>: ${symptoms[c]}`)
+          .join('<br>');
+
+        resDiv.innerHTML = `
+          <div style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:20px;border-radius:12px;margin-bottom:20px;">
+            <h2>✅ DIAGNOSIS PASTI</h2>
+            <p><strong>Kode Kerusakan:</strong> ${match.res}</p>
+            <p><strong>Nama Kerusakan:</strong> ${s.name}</p>
+          </div>
+          <div style="background:#f9fbff;padding:15px;border-radius:10px;margin-bottom:15px;">
+            <h3>Gejala yang Terdeteksi:</h3>
+            <p>${matchedGejala}</p>
+          </div>
+          <div style="background:white;padding:15px;border-left:4px solid #667eea;border-radius:10px;">
+            <h3>🔧 Solusi Perbaikan:</h3>
+            <p>${s.sol}</p>
+          </div>
+          <p style="margin-top:15px; font-size:0.9em; color:#555;">
+            <em>Berdasarkan Jurnal 1 & 3 — Metode Forward Chaining (Akurasi 87%)</em>
+          </p>
+        `;
+      } else {
+        let nearMatch = null, maxRatio = 0;
+        for (const [id, rule] of Object.entries(rules)) {
+          const matched = rule.cond.filter(g => selectedSymptoms.includes(g)).length;
+          const ratio = matched / rule.cond.length;
+          if (ratio >= 0.7 && ratio > maxRatio) {
+            maxRatio = ratio;
+            nearMatch = rule;
+          }
+        }
+
+        if (nearMatch) {
+          const missing = nearMatch.cond.filter(g => !selectedSymptoms.includes(g));
+          resDiv.innerHTML = `
+            <div class="result-warning">
+              <h3>❗ Hampir Cocok</h3>
+              <p>Sistem hampir mendeteksi: <strong>${solutions[nearMatch.res].name}</strong></p>
+              <p>Gejala yang belum Anda pilih:</p>
+              <ul style="margin-top:10px; padding-left:20px;">
+                ${missing.map(g => `<li>${symptoms[g]}</li>`).join('')}
+              </ul>
+              <p style="margin-top:10px;">Centang gejala tersebut jika relevan untuk mendapatkan diagnosis pasti.</p>
+            </div>
+          `;
+        } else {
+          resDiv.innerHTML = `
+            <div class="result-info">
+              <h3>ℹ️ Saran Penggunaan</h3>
+              <p>Sistem ini menggunakan <strong>Forward Chaining</strong> — diagnosis hanya muncul jika <strong>semua gejala dalam suatu aturan terpenuhi</strong>.</p>
+              <p>• Fokus pada <strong>1 masalah utama</strong><br>
+              • Pilih <strong>hanya gejala yang Anda alami</strong><br>
+              • Jika ragu, konsultasikan dengan teknisi profesional</p>
+            </div>
+          `;
+        }
+      }
+      showSection('resultScreen');
+    }
+
+    function goBackToSymptoms() {
+      showSection('symptomScreen');
+    }
+
+    function showSection(id) {
+      document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
